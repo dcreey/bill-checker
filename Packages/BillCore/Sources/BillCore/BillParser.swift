@@ -290,7 +290,9 @@ public enum BillParser {
         }
         var amounts = EOBAmounts()
         let cols = columns.isEmpty ? [.billed, .allowed, .planPaid, .youOwe] : columns
-        // Columns map to money values left to right; if the row has fewer values, the last column is "you owe".
+        // Columns map to money values left to right. "You owe" is the rightmost column, so it takes the row's last value
+        // whatever the count: OCR can drop a cell from the row or a word from the header (iOS 27's Vision does both on the
+        // photo EOB sample), and then left-to-right alone would put another column's value under "you owe".
         for (i, v) in values.enumerated() {
             let col: EOBColumn = i < cols.count ? cols[i] : .other
             switch col {
@@ -305,7 +307,7 @@ public enum BillParser {
             case .other: break
             }
         }
-        if values.count < cols.count, cols.last == .youOwe { amounts.youOwe = values.last }
+        if cols.last == .youOwe { amounts.youOwe = values.last }
         let desc = tokens.joined(separator: " ")
         return LineItem(id: id, raw: row, date: date, code: code, description: desc, amount: amounts.billed ?? values[0], eob: amounts)
     }
