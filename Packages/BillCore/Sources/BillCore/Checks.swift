@@ -24,6 +24,20 @@ public struct Finding: Identifiable, Hashable, Sendable {
     public var amountAtStake: Decimal?
 }
 
+extension Finding {
+    /// The money in question across findings, counting each line once even if several findings point at it.
+    public static func totalAtStake(_ findings: [Finding]) -> Decimal {
+        var seenLines = Set<Int>()
+        var total: Decimal = 0
+        for f in findings.sorted(by: { $0.severity > $1.severity }) {
+            guard let a = f.amountAtStake, a > 0 else { continue }
+            if f.lineIDs.isEmpty || !f.lineIDs.allSatisfy(seenLines.contains) { total += a }
+            seenLines.formUnion(f.lineIDs)
+        }
+        return total
+    }
+}
+
 public struct CheckOptions: Sendable {
     public var lang: Lang = .en
     /// Total of the good-faith estimate, if the user got one (self-pay or uninsured).
@@ -169,7 +183,8 @@ public enum BillChecks {
                 let share = allowed - paid + (e.notCovered ?? 0)
                 let diff = owe.cents - share.cents
                 if diff > 0.01 || diff < -0.01 {
-                    add(.eobMath, .worthAsking, [l.id], L10n.t(.eobMathTitle, lang), L10n.f(.eobMathDetail, lang, label(l), Money.format(allowed), Money.format(paid), Money.format(owe)), diff > 0 ? diff : nil)
+                    // No amount here: the same gap is counted once, by the cost-sharing check below.
+                    add(.eobMath, .worthAsking, [l.id], L10n.t(.eobMathTitle, lang), L10n.f(.eobMathDetail, lang, label(l), Money.format(allowed), Money.format(paid), Money.format(owe)))
                 }
                 let parts = (e.deductible ?? 0) + (e.copay ?? 0) + (e.coinsurance ?? 0) + (e.notCovered ?? 0)
                 if e.deductible != nil || e.copay != nil || e.coinsurance != nil, owe.cents - parts.cents > 0.01 {

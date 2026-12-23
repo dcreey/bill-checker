@@ -28,6 +28,17 @@ jobs:
           persist-credentials: false
       - run: 'swiftlint lint --strict --quiet --reporter github-actions-logging'
 
+  python:
+    name: 'Check: Python tools'
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 5
+    steps:
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1
+        with:
+          persist-credentials: false
+      # The data tools are stdlib-only scripts run by hand; this catches syntax errors (no linter to pin).
+      - run: 'python3 -m py_compile tools/*.py'
+
   test:
     name: 'Test: BillCore (macOS)'
     runs-on: 'macos-26'

@@ -21,7 +21,7 @@ Medical Cost Map (https://medical-costs.usefulailab.org, code in ../healthcare-m
 
 ## Privacy
 
-The bill never leaves the phone. Price lookups are **off by default for the live site**: the default mode uses the bundled snapshot. In Online mode, each lookup tells medical-costs.usefulailab.org which metadata bucket (a group of about 1/256 of all codes), which code slice, and which ZIP3 was requested. It never sends amounts, names, or the bill. The Settings screen explains this before the user turns it on. Responses are cached on the phone.
+The bill never leaves the phone. Price lookups are **off by default for the live site**: the default mode uses the bundled snapshot. In Online mode, medical-costs.usefulailab.org (behind Cloudflare) sees what any website sees: the phone's IP address. The files and byte ranges requested also reveal the **exact code** (the Range offset identifies the slice) and the hospital's ZIP3. A code plus an IP address is health-related information, so this is opt-in and explained. It never gets amounts, names, insurance or the bill. The Settings screen explains this before the user turns it on. Responses are cached on the phone.
 
 A more private option for later: download every part file for the hospital's ZIP3 (a few MB to about 180 MB for dense metros) and read slices locally. The server would then learn only the ZIP3. Metadata buckets would still reveal the code group unless all 256 were downloaded (about 67 MB). See DECISIONS.md.
 

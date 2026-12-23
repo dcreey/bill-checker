@@ -10,17 +10,7 @@ public struct Analysis: Sendable {
     public var priceBuild: String?
     public var priceError: String?
 
-    public var amountAtStake: Decimal {
-        // Count each line once even if several findings point at it.
-        var seenLines = Set<Int>()
-        var total: Decimal = 0
-        for f in findings where f.severity == .likelyProblem {
-            guard let a = f.amountAtStake else { continue }
-            if f.lineIDs.isEmpty || !f.lineIDs.allSatisfy(seenLines.contains) { total += a }
-            seenLines.formUnion(f.lineIDs)
-        }
-        return total
-    }
+    public var amountAtStake: Decimal { Finding.totalAtStake(findings.filter { $0.severity == .likelyProblem }) }
     public func findings(forLine id: Int) -> [Finding] { findings.filter { $0.lineIDs.contains(id) } }
 }
 

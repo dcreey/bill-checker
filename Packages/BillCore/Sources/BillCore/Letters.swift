@@ -89,7 +89,7 @@ public enum Letters {
             s += "   \(f.detail)\n\n"
         }
         if relevant.isEmpty { s += es ? "1. [Describa el cargo que disputa y por qué]\n\n" : "1. [Describe the charge you're disputing and why]\n\n" }
-        let stake = relevant.compactMap(\.amountAtStake).reduce(0, +)
+        let stake = Finding.totalAtStake(relevant)
         if stake > 0 {
             s += es ? "En total, estos puntos suman hasta \(Money.format(stake, locale: c.lang.locale)).\n\n" : "Together these items come to as much as \(Money.format(stake, locale: c.lang.locale)).\n\n"
         }

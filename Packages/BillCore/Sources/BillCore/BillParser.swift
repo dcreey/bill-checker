@@ -127,6 +127,11 @@ public enum BillParser {
             let after = untilNextLabel(r.components(separatedBy: ":").dropFirst().joined(separator: ":"))
             if !after.isEmpty { h.patientName = String(after.prefix(60)) }
         }
+        if let r = rows.first(where: { $0.lowercased().hasPrefix("provider:") || $0.lowercased().hasPrefix("provider name:") || $0.lowercased().hasPrefix("proveedor:") }) {
+            var v = untilNextLabel(r.components(separatedBy: ":").dropFirst().joined(separator: ":"))
+            if let paren = v.range(of: " (") { v = String(v[..<paren.lowerBound]) }
+            if !v.isEmpty { h.billingProvider = v }
+        }
         if let r = rows.first(where: { $0.lowercased().contains("dates of service") || $0.lowercased().contains("service dates") }) {
             h.serviceDates = untilNextLabel(r.components(separatedBy: ":").dropFirst().joined(separator: ":"))
         }

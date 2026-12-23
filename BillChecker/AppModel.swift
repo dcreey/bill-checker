@@ -2,8 +2,8 @@ import BillCore
 import Foundation
 import SwiftUI
 
-/// How the app gets prices to compare with. Off by default for the live site: a lookup tells Medical Cost Map's server
-/// which billing codes you're asking about and the hospital's 3-digit ZIP prefix (never the bill or who you are).
+/// How the app gets prices to compare with. Off by default for the live site: like any web request it shows Medical Cost
+/// Map's server your IP address, and the files requested show which billing codes and which 3-digit ZIP prefix (never the bill).
 enum PriceMode: String, CaseIterable, Identifiable {
     case snapshot, online, off
     var id: String { rawValue }

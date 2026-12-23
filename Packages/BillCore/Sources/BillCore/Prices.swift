@@ -69,8 +69,9 @@ public func fnv1a(_ key: String) -> UInt32 {
 
 public func metaBucket(_ key: String) -> String { String(format: "%02x", fnv1a(key) % 256) }
 
-/// Reads the live site. Opt-in in the app: each lookup tells the server one code and the hospital's 3-digit ZIP prefix
-/// (never the bill, the amounts or who you are). Responses are cached on the device.
+/// Reads the live site. Opt-in in the app: like any web request the server sees the phone's IP address, and the files and
+/// byte ranges requested reveal the exact code and the hospital's 3-digit ZIP prefix (never the bill or the amounts).
+/// Responses are cached on the device.
 public actor MedicalCostMapClient: PriceSource {
     public let base: URL
     let session: URLSession
@@ -97,8 +98,9 @@ public actor MedicalCostMapClient: PriceSource {
 
     public var buildLabel: String { manifest?.build ?? "" }
 
-    func fetch(_ path: String, range: ClosedRange<Int>? = nil, noCache: Bool = false) async throws -> Data {
-        let cacheFile = cacheDir.map { $0.appendingPathComponent(path.replacingOccurrences(of: "/", with: "_") + (range.map { "_\($0.lowerBound)-\($0.upperBound)" } ?? "")) }
+    func fetch(_ path: String, range: ClosedRange<Int>? = nil, noCache: Bool = false, cacheKey: String? = nil) async throws -> Data {
+        let name = cacheKey ?? path.replacingOccurrences(of: "/", with: "_") + (range.map { "_\($0.lowerBound)-\($0.upperBound)" } ?? "")
+        let cacheFile = cacheDir.map { $0.appendingPathComponent(name) }
         if !noCache, let f = cacheFile, let d = try? Data(contentsOf: f) { return d }
         var req = URLRequest(url: base.appendingPathComponent(path))
         req.setValue("BillChecker (open source; usefulailab.org)", forHTTPHeaderField: "User-Agent")
@@ -125,9 +127,8 @@ public actor MedicalCostMapClient: PriceSource {
     public func hospitals() async throws -> [Hospital] {
         if let h = hospitalList { return h }
         let m = try await loadManifest()
-        // Cache name carries the build so a new build is fetched once.
-        let data = try await fetch("data/hospitals.json", noCache: false)
-        _ = m
+        // The cache file name carries the build, so a new build's list is fetched once and an old one never sticks.
+        let data = try await fetch("data/hospitals.json", noCache: false, cacheKey: "hospitals-\(m.build).json")
         let list = try JSONDecoder().decode([Hospital].self, from: data)
         hospitalList = list
         return list

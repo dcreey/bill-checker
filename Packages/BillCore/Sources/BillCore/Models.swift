@@ -107,6 +107,8 @@ public struct BillHeader: Hashable, Codable, Sendable {
     public var isEmergency = false
     public var mentionsSelfPay = false
     public var patientName: String?
+    /// The provider named on an EOB ("Provider: Three Rivers Emergency Physicians"): who the letter goes to.
+    public var billingProvider: String?
     public init() {}
 }
 

@@ -102,7 +102,7 @@ struct LettersView: View {
 
     var context: LetterContext {
         let a = doc.analysis
-        let name = a.hospital.map { titleCase($0.name) } ?? a.bill.header.providerLines.first?.components(separatedBy: "  ").first ?? UI.t("[Provider name]", "[Nombre del proveedor]", model.lang)
+        let name = a.bill.header.billingProvider ?? a.hospital.map { titleCase($0.name) } ?? a.bill.header.providerLines.first?.components(separatedBy: "  ").first ?? UI.t("[Provider name]", "[Nombre del proveedor]", model.lang)
         return LetterContext(lang: model.lang, providerName: name, accountNumber: a.bill.header.accountNumber, serviceDates: a.bill.header.serviceDates,
                              statementDate: a.bill.header.statementDate, balance: a.bill.summary.balanceDue,
                              state: state.isEmpty ? a.hospital?.state : state, findings: findings, lines: a.bill.lines)
@@ -163,8 +163,8 @@ struct SettingsView: View {
                         Text(UI.t("Off", "Apagado", lang)).tag(PriceMode.off.rawValue)
                     }
                 } footer: {
-                    Text(UI.t("Online: the app downloads public price files from medical-costs.usefulailab.org. The server can see which billing codes are looked up and the hospital's 3-digit ZIP prefix, never your bill, the amounts or who you are. Files are kept on the phone so each is fetched once.",
-                              "En línea: la app descarga archivos públicos de precios de medical-costs.usefulailab.org. El servidor puede ver qué códigos se consultan y los 3 primeros dígitos del código postal del hospital, nunca su factura, los montos ni quién es usted. Los archivos se guardan en el teléfono para descargarlos una sola vez.", lang))
+                    Text(UI.t("Online: the app downloads public price files from medical-costs.usefulailab.org. As with any website visit, the server sees your IP address, and it can tell which billing codes are looked up and the hospital's 3-digit ZIP prefix. It never gets your bill, the amounts, your name or your insurance. Files are kept on the phone so each is fetched once.",
+                              "En línea: la app descarga archivos públicos de precios de medical-costs.usefulailab.org. Como en cualquier visita a un sitio web, el servidor ve su dirección IP y puede saber qué códigos se consultan y los 3 primeros dígitos del código postal del hospital. Nunca recibe su factura, los montos, su nombre ni su seguro. Los archivos se guardan en el teléfono para descargarlos una sola vez.", lang))
                 }
                 Section {
                     Toggle(UI.t("I'm paying without insurance", "Pago sin seguro", lang), isOn: $model.selfPay)

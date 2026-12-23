@@ -29,6 +29,21 @@ final class LettersTests: XCTestCase {
         XCTAssertTrue(l.contains("collections"))
     }
 
+    func testEOBLetterCountsEachGapOnceAndGoesToTheProvider() {
+        let rows = ["Keystone Mutual Health Plan EXPLANATION OF BENEFITS", "THIS IS NOT A BILL",
+                    "Provider: Three Rivers Emergency Physicians (Out-of-network)", "Place of service: Emergency room - hospital",
+                    "Date Service Billed Allowed Plan paid Deductible Copay Coinsurance You owe",
+                    "03/14/26 99285 1,450.00 610.00 488.00 0.00 0.00 122.00 962.00",
+                    "03/14/26 93010 95.00 22.40 17.92 0.00 0.00 4.48 77.08"]
+        let bill = BillParser.parse(rows: rows)
+        XCTAssertEqual(bill.header.billingProvider, "Three Rivers Emergency Physicians")
+        let f = BillChecks.run(bill)
+        XCTAssertEqual(Finding.totalAtStake(f), Decimal(string: "912.60"))   // 840.00 + 72.60
+        let l = Letters.disputeLetter(LetterContext(providerName: bill.header.billingProvider!, findings: f, lines: bill.lines))
+        XCTAssertTrue(l.contains("$912.60"), l)
+        XCTAssertTrue(l.contains("Three Rivers Emergency Physicians"))
+    }
+
     func testSpanish() {
         let l = Letters.disputeLetter(context(.es))
         XCTAssertTrue(l.contains("Posible cargo duplicado"))
