@@ -81,7 +81,7 @@ struct SummaryCard: View {
         let problems = findings.filter { $0.severity == .likelyProblem }.count
         let asks = findings.filter { $0.severity == .worthAsking }.count
         VStack(alignment: .leading, spacing: 10) {
-            Text(a.bill.header.providerLines.first?.components(separatedBy: "  ").first ?? "").font(.headline).lineLimit(2)
+            Text(a.hospital.map { titleCase($0.name) } ?? providerTitle(a.bill.header)).font(.headline).lineLimit(2)
             if a.bill.kind != .eob {
                 HStack {
                     Image(systemName: "building.2")
@@ -281,4 +281,13 @@ struct HospitalPicker: View {
             }
         }
     }
+}
+
+/// The provider's name from the top line, without the document title printed beside it.
+func providerTitle(_ h: BillHeader) -> String {
+    var s = h.providerLines.first ?? ""
+    for t in ["ITEMIZED STATEMENT", "EXPLANATION OF BENEFITS", "PATIENT STATEMENT", "STATEMENT", "INVOICE"] {
+        s = s.replacingOccurrences(of: t, with: "", options: .caseInsensitive)
+    }
+    return s.trimmingCharacters(in: .whitespaces)
 }

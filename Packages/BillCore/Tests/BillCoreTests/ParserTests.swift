@@ -25,7 +25,8 @@ final class ParserTests: XCTestCase {
         "ALLEGHENY VALLEY HOSPITAL  ITEMIZED STATEMENT",
         "1301 Carlisle St  Statement date: 04/02/2026",
         "Natrona Heights, PA 15065  Account number: 88812345",
-        "Patient: Jane Q. Sample",
+        "Patient: Jane Q. Sample  Insurance: Keystone Mutual",
+        "Dates of service: 03/14/2026 - 03/14/2026  Guarantor: Jane Q. Sample",
         "Type of bill: 0131",
         "Date  Rev  Code  Description  Qty  Unit price  Amount",
         "03/14/26  0450  99285  EMERGENCY DEPT VISIT LEVEL 5  1  4,250.00  4,250.00",
@@ -69,6 +70,8 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(bill.header.typeOfBill, "0131")
         XCTAssertEqual(bill.header.setting, .outpatient)
         XCTAssertTrue(bill.header.isEmergency)
+        XCTAssertEqual(bill.header.serviceDates, "03/14/2026 - 03/14/2026")
+        XCTAssertEqual(bill.header.patientName, "Jane Q. Sample")
     }
 
     func testModifiersAndHyphenatedCodes() {

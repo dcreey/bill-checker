@@ -124,13 +124,20 @@ public enum BillParser {
         h.mentionsSelfPay = lower.contains("self-pay") || lower.contains("self pay") || lower.contains("uninsured") || lower.contains("no insurance")
         h.insurer = value(after: ["insurance:", "insurer:", "plan:", "health plan:", "primary insurance"])
         if let r = rows.first(where: { $0.lowercased().contains("patient:") || $0.lowercased().contains("patient name") }) {
-            let after = r.components(separatedBy: ":").dropFirst().joined(separator: ":").trimmingCharacters(in: .whitespaces)
+            let after = untilNextLabel(r.components(separatedBy: ":").dropFirst().joined(separator: ":"))
             if !after.isEmpty { h.patientName = String(after.prefix(60)) }
         }
         if let r = rows.first(where: { $0.lowercased().contains("dates of service") || $0.lowercased().contains("service dates") }) {
-            h.serviceDates = r.components(separatedBy: ":").dropFirst().joined(separator: ":").trimmingCharacters(in: .whitespaces)
+            h.serviceDates = untilNextLabel(r.components(separatedBy: ":").dropFirst().joined(separator: ":"))
         }
         return h
+    }
+
+    /// A header value ends where the next column's label starts: "03/14/2026 - 03/14/2026 Guarantor: Jane" → the dates.
+    static func untilNextLabel(_ s: String) -> String {
+        var v = s
+        if let r = v.range(of: #"\s+[A-Z][a-z]+(\s[a-z]+){0,2}( #| ID)?:.*$"#, options: .regularExpression) { v = String(v[..<r.lowerBound]) }
+        return v.trimmingCharacters(in: .whitespaces)
     }
 
     // MARK: Totals
