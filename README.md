@@ -34,6 +34,14 @@ tools/shoot.sh out.png er-itemized-photo.jpg [letters|line] [es]   # demo screen
 
 Launch arguments for demos: `-demo er-itemized-photo.jpg` opens a bundled sample, `-demoScreen letters|line` opens a screen, `-lang es` switches language.
 
+## TestFlight
+
+```sh
+ASC_KEY_ID=... ASC_ISSUER_ID=... tools/release_testflight.sh
+```
+
+Archives, exports (App Store Connect method) and uploads with `altool`, using the App Store Connect API key in `~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8`. It refuses to run on a dirty working copy, off `main`, or when `main` isn't pushed. Raise `CURRENT_PROJECT_VERSION` in `project.yml` before each upload. The App Store Connect app record must exist first. Privacy manifest and App Privacy answers: `docs/app-store-privacy.md`. App icon: `swift tools/make_icon.swift`.
+
 ## Layout
 
 - `Packages/BillCore`: everything that isn't a screen: `TextReader` (Vision/PDFKit), `BillParser`, `BillChecks`, `Codebook`, `Prices` (Medical Cost Map), `Letters`, `L10n`. Tests in `Tests/BillCoreTests`.

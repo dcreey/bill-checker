@@ -2,7 +2,7 @@
 
 ## Summary
 
-A working iPhone app. It reads a bill or EOB from the camera, a photo or a PDF **on the device**. It finds the line items, explains each line in words that may legally be shown, and flags problems. Where Medical Cost Map has the hospital, it compares each charge with that hospital's own published prices. It writes an itemized-bill request and a dispute letter in English or Spanish. The app builds, all 47 unit tests pass on macOS (`swift test`) and on the iOS 26.5 simulator (`tools/test-ios.sh`), last run after the final code change, and it produces the expected results on every synthetic sample, including tilted, blurred "phone photos". It isn't ready for real users until a billing advocate and a lawyer review the parts listed below.
+A working iPhone app. It reads a bill or EOB from the camera, a photo or a PDF **on the device**. It finds the line items, explains each line in words that may legally be shown, and flags problems. Where Medical Cost Map has the hospital, it compares each charge with that hospital's own published prices. It writes an itemized-bill request and a dispute letter in English or Spanish. The app builds, all 47 unit tests pass on macOS (`swift test`) and on the iOS 26.5 and (2026-12-23) 27.0 simulators (`tools/test-ios.sh`), last run after the final code change, and it produces the expected results on every synthetic sample, including tilted, blurred "phone photos". It isn't ready for real users until a billing advocate and a lawyer review the parts listed below.
 
 ## What works (verified)
 
@@ -28,13 +28,13 @@ Screenshots: `docs/screenshots/` (home, results, line detail, letter, EOB, Spani
 ## What doesn't work or wasn't tested
 
 - **Real bills.** Every test is on synthetic bills that I designed, so the parser is tuned to layouts it has seen. Real Epic, Cerner and Meditech statements, multi-page bills, bills with columns in another order, and handwritten notes will break things. That's the first job for the next round: collect anonymized real layouts (the site's "Share a billing mistake" form).
-- **The photo EOB lost one cell** on OCR (a coinsurance figure on one line). "You owe" stays right, but the column mapping is by order, not by position. Mapping by x-position would fix it.
+- **The photo EOB loses cells on OCR**: a coinsurance figure on one line, and on iOS 27 a not-covered figure and two header words too. "You owe" is always taken from the row's rightmost value, so it stays right, but the other columns are mapped by order, not by position. Mapping by x-position would fix it.
 - **Prices for most hospitals need Online mode.** The bundled snapshot covers ZIP3 150 and 18 codes. Professional bills (doctors) usually have no Medical Cost Map prices, because those are hospital prices.
 - **No Medicare benchmark for CPT lines.** The CMS rate files with CPT content (OPPS Addendum B, the Clinical Lab Fee Schedule, Physician Fee Schedule files) and the NCCI edits are downloadable only after accepting the AMA's click-through, which a public app can't use. Not yet checked: whether data.cms.gov's "Medicare Physician & Other Practitioners – by Geography and Service" (average Medicare payment per HCPCS/CPT code, open download) can be used with its description column dropped. If it can, doctors' bills, which Medical Cost Map can't price, would get a benchmark. The unbundling list is a short starter.
 - **The document camera** wasn't run (no camera in the simulator). Photo and PDF import were.
 - **`xcodebuild test` can't run on this machine.** CoreSimulator is older than Xcode 27.3 expects, and the fix (`xcodebuild -runFirstLaunch`) needs admin. I worked around it with CoreSimulator's own simctl and `tools/test-ios.sh`. The CI files use the standard commands; they were written but not run (not published).
 - **EOB letters label the claim number "Account number"** and call the EOB's processed date the bill's date. The user should replace both with the provider's own bill details; this needs a separate EOB letter wording.
-- **Bills aren't saved** between launches (deliberate for now). No accessibility audit beyond standard SwiftUI. No App Store assets.
+- **Bills aren't saved** between launches (deliberate for now). No accessibility audit beyond standard SwiftUI. App Store assets so far: icon, privacy manifest, TestFlight script (2026-12-23); no listing or screenshots in App Store Connect yet.
 
 ## What a medical billing advocate must check
 

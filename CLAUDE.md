@@ -5,6 +5,8 @@ iPhone app (SwiftUI) that reads a medical bill or EOB on the device, explains ea
 - Never show AMA CPT descriptions, NUBC revenue-code wording or ADA CDT text (docs/code-licensing.md). Never upload a bill.
 - Every user-facing sentence exists in English and Spanish (`L10n.swift`, `UI.t`); a test checks the pairs.
 - Samples are synthetic; never add real bills or personal data.
+- TestFlight: `tools/release_testflight.sh` (README). Raise `CURRENT_PROJECT_VERSION` first. Never commit the API key, its ID or the issuer ID; they come from `ASC_KEY_ID` / `ASC_ISSUER_ID`.
+- Anything that changes what leaves the phone (Online prices) must update `BillChecker/PrivacyInfo.xcprivacy`, `docs/app-store-privacy.md` and the Settings text together.
 
 <!-- lab-rules:start -->
 ## Useful AI Lab rules
