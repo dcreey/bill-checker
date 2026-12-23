@@ -1,0 +1,11 @@
+.env
+.env.*
+*.xcodeproj/
+DerivedData/
+build/
+.build/
+.swiftpm/
+data-raw/
+xcuserdata/
+.DS_Store
+*.log
