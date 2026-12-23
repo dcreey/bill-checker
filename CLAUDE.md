@@ -1,0 +1,19 @@
+# Bill Checker
+
+iPhone app (SwiftUI) that reads a medical bill or EOB on the device, explains each line, flags likely problems, compares charges with Medical Cost Map (../healthcare-map, read only) and writes letters. Logic is in `Packages/BillCore` (tested with `swift test` and `tools/test-ios.sh`); screens in `BillChecker/`. The Xcode project is generated: `xcodegen generate`.
+
+- Never show AMA CPT descriptions, NUBC revenue-code wording or ADA CDT text (docs/code-licensing.md). Never upload a bill.
+- Every user-facing sentence exists in English and Spanish (`L10n.swift`, `UI.t`); a test checks the pairs.
+- Samples are synthetic; never add real bills or personal data.
+
+<!-- lab-rules:start -->
+## Useful AI Lab rules
+
+This repository is part of the Useful AI Lab (usefulailab.org). The full rules, and the script that checks them, are in the lab's site repo: `docs/lab-rules.md` and `tools/audit-repos.js` in github.com/dcreey/useful-ai-lab. In short:
+
+- No running cost: no paid servers or paid/metered APIs, AI included. No tracking, ads or third-party scripts.
+- No secrets in the repo, ever. No private tooling blocks (such as `rtk-instructions`) in committed files.
+- Pin everything: actions by commit SHA with the version as a comment, containers by digest, dependencies in a lock file or `==`, tools a workflow installs by version, downloaded binaries by sha256.
+- Workflows: top-level `permissions:`, `persist-credentials: false` on checkout, values reach `run:` scripts through `env:`. Keep the Security workflow, CI and Dependabot green.
+- Commit freely; push to main only when the owner says so (main is live).
+<!-- lab-rules:end -->
