@@ -50,7 +50,7 @@ public enum BillAnalyzer {
                     }
                 }
                 findings += PriceComparer.findings(Array(analysis.comparisons.values).sorted { $0.lineID < $1.lineID }, lines: bill.lines,
-                                                   selfPay: options.selfPay || bill.header.mentionsSelfPay, hospitalName: hospital?.name, lang: options.lang)
+                                                   selfPay: options.selfPay || bill.header.mentionsSelfPay, hospitalName: hospital.map { titleCase($0.name) }, lang: options.lang)
                 analysis.findings = findings.sorted { $0.severity > $1.severity }
             }
         } catch {
@@ -59,3 +59,6 @@ public enum BillAnalyzer {
         return analysis
     }
 }
+
+/// "ALLEGHENY VALLEY HOSPITAL" → "Allegheny Valley Hospital"; names already in mixed case are kept.
+public func titleCase(_ s: String) -> String { s == s.uppercased() ? s.capitalized : s }

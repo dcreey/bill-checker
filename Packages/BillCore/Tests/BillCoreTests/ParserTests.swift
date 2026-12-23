@@ -85,6 +85,16 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(bill.lines.first?.units, 4)
     }
 
+    func testNumberInDescriptionIsNotTheQuantity() {
+        // OCR dropped the quantity column: "LEVEL 5" must not become 5 units.
+        let l = BillParser.parse(rows: ["03/14/26 0450 99285 EMERGENCY DEPT VISIT LEVEL 5 4,250.00 4,250.00"]).lines.first
+        XCTAssertEqual(l?.units, 1)
+        XCTAssertEqual(l?.description, "EMERGENCY DEPT VISIT LEVEL 5")
+        // A real quantity whose math is off is still a quantity (the unit-math check flags it).
+        let dex = BillParser.parse(rows: ["03/14/26 0636 J1100 DEX 1 MG 10 6.12 65.20"]).lines.first
+        XCTAssertEqual(dex?.units, 10)
+    }
+
     func testDentalCodesAreNotReadAsHCPCS() {
         let bill = BillParser.parse(rows: ["04/01/26 D0120 Periodic exam 1 60.00 60.00"])
         XCTAssertNil(bill.lines.first?.code)

@@ -201,8 +201,13 @@ public enum BillParser {
         let amount = money.last!
         if money.count >= 2 {
             unitPrice = money[money.count - 2]
-            if let q = tokens.last, let n = Double(q), q.range(of: #"^\d{1,4}(\.\d{1,3})?$"#, options: .regularExpression) != nil {
+            if let q = tokens.last, let n = Double(q), q.range(of: #"^\d{1,4}(\.\d{1,3})?$"#, options: .regularExpression) != nil,
+               // Take the number as the quantity only if the math agrees, or nothing better explains the total. Otherwise
+               // it's part of the description ("LEVEL 5") and the real quantity column wasn't read.
+               (Decimal(n) * unitPrice!).cents == amount.cents || !wholeMultiple(amount, of: unitPrice!) {
                 units = n; tokens.removeLast()
+            } else if let p = unitPrice, wholeMultiple(amount, of: p), p > 0 {
+                units = (amount / p).double
             } else if money.count >= 3, money[money.count - 3] > 0, money[money.count - 3] < 1000,
                       (money[money.count - 3] * money[money.count - 2]).cents == amount.cents {
                 units = money[money.count - 3].double   // "2.00 37.50 75.00": quantity printed with decimals
@@ -218,6 +223,13 @@ public enum BillParser {
         guard !description.isEmpty || code != nil else { return nil }
         return LineItem(id: id, raw: row, date: date, revenueCode: rev, code: code, modifiers: modifiers, description: description,
                         units: units, unitPrice: unitPrice, amount: amount)
+    }
+
+    /// True when `amount` is a whole number (1...9999) of `price`s.
+    static func wholeMultiple(_ amount: Decimal, of price: Decimal) -> Bool {
+        guard price > 0 else { return false }
+        let q = (amount / price).double
+        return q >= 1 && q < 10_000 && abs(q - q.rounded()) < 0.0001
     }
 
     // MARK: EOB lines
