@@ -1,0 +1,46 @@
+# Manual refreshes for Bill Checker (lab rule 35). Read weekly by tools/refreshes.mjs in useful-ai-lab.
+
+- id: hcpcs-quarterly
+  what: Rebuild the code explanations from CMS's quarterly HCPCS file
+  why_manual: "CMS posts a new alpha-numeric HCPCS file each quarter; it is downloaded and the codebook rebuilt by hand (tools/build_codebook.py)"
+  schedule: { months: [1, 4, 7, 10], day: 10 }
+  lead_days: 10
+  who: agent
+  agent_prompt: "In ~/dev/bill-checker, download the newest quarterly alpha-numeric HCPCS file from cms.gov's HCPCS quarterly update page into data-raw/, run python3 -I tools/build_codebook.py data-raw/hcpcs/<the .txt file> ../healthcare-map (read healthcare-map only), check no D-codes (CDT) or AMA CPT descriptions got in (docs/code-licensing.md), update the HCPCS row in SOURCES.md, run swift test --package-path Packages/BillCore, and commit. Don't push."
+  done_when: { path: Packages/BillCore/Sources/BillCore/Resources/codebook.json }
+  est_time: 30m
+  est_cost: $0
+
+- id: mcm-price-fixture
+  what: "Refresh the bundled Medical Cost Map price snapshot (mcm-fixture.json) after a Medical Cost Map update"
+  why_manual: "The snapshot is taken by hand with tools/fetch_price_fixture.py; Medical Cost Map updates quarterly while in beta"
+  schedule: { every_days: 120 }
+  lead_days: 14
+  who: agent
+  agent_prompt: "In ~/dev/bill-checker, if Medical Cost Map has published new prices since Packages/BillCore/Sources/BillCore/Resources/mcm-fixture.json was last committed, run tools/fetch_price_fixture.py (it reads the public site only), run swift test --package-path Packages/BillCore, and commit. If nothing new was published, say so: the reminder stays until a new snapshot is committed. Don't push."
+  done_when: { path: Packages/BillCore/Sources/BillCore/Resources/mcm-fixture.json }
+  est_time: 20m
+  est_cost: $0
+
+- id: rules-and-amounts-review
+  what: "Re-read the bill rights the app quotes (No Surprises dispute amounts, state itemized-bill laws)"
+  why_manual: "The good-faith-estimate dispute threshold and fee and the state laws are read from official pages by a person (SOURCES.md)"
+  schedule: { yearly: "12-15" }
+  lead_days: 14
+  who: agent
+  agent_prompt: "In ~/dev/bill-checker, re-read each official source in SOURCES.md (CMS's dispute-a-bill and No Surprises pages, HHS right of access, the Texas, Florida, Illinois and North Carolina laws). Fix any amount or rule that changed in Packages/BillCore and the English and Spanish text, update the dates in SOURCES.md, run swift test --package-path Packages/BillCore, and commit. Don't push."
+  done_when: { path: SOURCES.md }
+  est_time: 1h
+  est_cost: $0
+
+- id: testflight-build
+  what: Upload a new TestFlight build before the current one expires (90 days)
+  why_manual: "TestFlight builds expire after 90 days; uploading needs the owner's App Store Connect key and approval"
+  schedule: { every_days: 80 }
+  lead_days: 10
+  who: owner
+  agent_prompt: "In ~/dev/bill-checker, raise CURRENT_PROJECT_VERSION in project.yml, run swift test --package-path Packages/BillCore and tools/test-ios.sh, commit, and tell the owner to push and run ASC_KEY_ID=... ASC_ISSUER_ID=... tools/release_testflight.sh. Don't push or upload yourself."
+  done_when: { path: project.yml, match: 'CURRENT_PROJECT_VERSION: ' }
+  est_time: 30m
+  est_cost: "$0 (Apple Developer membership already paid)"
+  confirm: "Whether build 1 was uploaded: REPORT.md lists the TestFlight script (2026-12-23) but no listing in App Store Connect yet"
