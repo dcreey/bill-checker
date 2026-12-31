@@ -6,8 +6,7 @@ public enum Lang: String, CaseIterable, Sendable, Codable {
     public var locale: Locale { Locale(identifier: self == .es ? "es_US" : "en_US") }
 }
 
-/// Every sentence the checks and letters produce, in English and Spanish. Kept in code (not a strings file) so the
-/// tests can check both languages on any platform. Spanish wording needs a native speaker's review (REPORT.md).
+// Kept in code so tests can check both languages on any platform.
 public enum L10n {
     public enum Key: String, CaseIterable {
         case dentalCode, unknownCode
@@ -90,12 +89,6 @@ public enum L10n {
                       "Para el código %@ el precio en efectivo publicado por el hospital es %@, menos que los %@ cobrados. Si paga usted mismo, pida que le cobren el precio en efectivo.")
     ]
 
-    public static func t(_ key: Key, _ lang: Lang) -> String {
-        guard let e = table[key] else { return key.rawValue }
-        return lang == .es ? e.es : e.en
-    }
-
-    public static func f(_ key: Key, _ lang: Lang, _ args: CVarArg...) -> String {
-        String(format: t(key, lang), locale: lang.locale, arguments: args)
-    }
+    public static func t(_ key: Key, _ lang: Lang) -> String { table[key].map { lang == .es ? $0.es : $0.en } ?? key.rawValue }
+    public static func f(_ key: Key, _ lang: Lang, _ args: CVarArg...) -> String { String(format: t(key, lang), locale: lang.locale, arguments: args) }
 }

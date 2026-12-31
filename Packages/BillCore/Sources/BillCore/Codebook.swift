@@ -1,15 +1,11 @@
 import Foundation
 
-/// Plain-language explanations of billing codes, limited to what may legally be shown (see docs/code-licensing.md):
-/// - HCPCS Level II: CMS's own descriptions (public domain), dental D codes excluded (ADA copyright).
-/// - CPT: never the AMA's descriptions. Our own label where the lab has written one, else CMS's type-of-service
-///   classification (RBCS), else the section of the code set, in our own words.
-/// - Revenue codes: our own words for each group; the official NUBC wording is the AHA's.
-public final class Codebook: @unchecked Sendable {
+// Plain-language code explanations limited to legally publishable text (docs/code-licensing.md): no AMA CPT, ADA CDT or NUBC wording.
+public final class Codebook: Sendable {
     public static let shared = Codebook()
 
-    struct File: Decodable {
-        struct H: Decodable { let l: String; let s: String; let t: String? }
+    struct File: Decodable, Sendable {
+        struct H: Decodable, Sendable { let l, s: String; let t: String? }
         let hcpcs: [String: H]
         let cpt_labels: [String: String]
         let rbcs_names: [String]
@@ -19,75 +15,62 @@ public final class Codebook: @unchecked Sendable {
 
     let file: File?
 
-    public convenience init() { self.init(bundle: nil) }
-
-    public init(bundle: Bundle?) {
-        let bundle = bundle ?? Bundle.module
-        if let url = bundle.url(forResource: "codebook", withExtension: "json"), let data = try? Data(contentsOf: url) {
-            file = try? JSONDecoder().decode(File.self, from: data)
-        } else {
-            file = nil
-        }
+    public init(bundle: Bundle? = nil) {
+        file = (bundle ?? .module).url(forResource: "codebook", withExtension: "json")
+            .flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode(File.self, from: $0) }
     }
 
     public struct Explanation: Hashable, Sendable {
-        /// The main words to show.
         public var text: String
-        /// Where the words come from, shown under them.
         public var source: Source
-        /// CMS's type-of-service classification, e.g. "Test > General Laboratory > Blood Count".
-        public var typeOfService: String?
-        /// HCPCS codes that CMS has ended.
-        public var terminated: String?
+        public var typeOfService, terminated: String?
     }
 
-    public enum Source: String, Hashable, Sendable {
-        case cmsHCPCS      // CMS HCPCS Level II file (public domain)
-        case labLabel      // our own plain-language label (Useful AI Lab, MIT)
-        case cmsRBCS       // CMS RBCS classification only
-        case section       // our own description of the part of the code set
-        case dental        // a D code: not explained (ADA copyright)
-        case unknown
-    }
+    public enum Source: String, Hashable, Sendable { case cmsHCPCS, labLabel, cmsRBCS, section, dental, unknown }
 
     public func explain(_ code: BillingCode, lang: Lang = .en) -> Explanation {
         let rbcs = typeOfService(code.code)
         switch code.type {
         case .hcpcs:
-            if code.code.hasPrefix("D") { return Explanation(text: L10n.t(.dentalCode, lang), source: .dental, typeOfService: nil) }
-            if let h = file?.hcpcs[code.code] {
-                return Explanation(text: h.l.isEmpty ? h.s : h.l, source: .cmsHCPCS, typeOfService: rbcs, terminated: h.t)
-            }
+            if code.code.hasPrefix("D") { return Explanation(text: L10n.t(.dentalCode, lang), source: .dental) }
+            if let h = file?.hcpcs[code.code] { return Explanation(text: h.l.isEmpty ? h.s : h.l, source: .cmsHCPCS, typeOfService: rbcs, terminated: h.t) }
             return Explanation(text: L10n.t(.unknownCode, lang), source: .unknown, typeOfService: rbcs)
         case .cpt:
             if let label = file?.cpt_labels[code.code] { return Explanation(text: label, source: .labLabel, typeOfService: rbcs) }
             if let rbcs { return Explanation(text: rbcs.components(separatedBy: " > ").last ?? rbcs, source: .cmsRBCS, typeOfService: rbcs) }
-            return Explanation(text: CPTSections.describe(code.code, lang: lang), source: .section, typeOfService: nil)
+            return Explanation(text: CPTSections.describe(code.code, lang: lang), source: .section)
         }
     }
 
     public func typeOfService(_ code: String) -> String? {
         guard let f = file, let trip = f.rbcs[code] else { return nil }
-        let parts = trip.compactMap { $0 < f.rbcs_names.count ? f.rbcs_names[$0] : nil }.filter { !$0.isEmpty }
+        let parts = trip.compactMap { (0..<f.rbcs_names.count).contains($0) ? f.rbcs_names[$0].nonEmpty : nil }
         return parts.isEmpty ? nil : parts.joined(separator: " > ")
     }
 
-    /// The HCPCS unit in the description ("per 1 mg", "1000 cc"), used to explain why a drug line has many units.
     public func hcpcsUnit(_ code: String) -> String? {
-        guard let l = file?.hcpcs[code]?.l.lowercased() else { return nil }
-        if let r = l.range(of: #"(per |, )\d[\d.,]* ?(mg|mcg|ml|cc|units?|gm|g|iu)\b.*$"#, options: .regularExpression) {
-            return String(l[r]).trimmingCharacters(in: CharacterSet(charactersIn: ", "))
-        }
-        return nil
+        guard let l = file?.hcpcs[code]?.l.lowercased(),
+              let r = l.range(of: #"(per |, )\d[\d.,]* ?(mg|mcg|ml|cc|units?|gm|g|iu)\b.*$"#, options: .regularExpression) else { return nil }
+        return String(l[r]).trimmingCharacters(in: CharacterSet(charactersIn: ", "))
     }
 
     public var hcpcsSource: String { file?.hcpcs_source ?? "" }
     public var isLoaded: Bool { file != nil }
 }
 
-/// The parts of the CPT code set, described in our own words. Section boundaries are facts about the numbering;
-/// none of this is AMA text.
+private func lookupRange(_ code: String, in table: [(ClosedRange<Int>, String, String)], _ lang: Lang) -> String? {
+    Int(code).flatMap { n in table.first { $0.0.contains(n) } }.map { lang == .es ? $0.2 : $0.1 }
+}
+
 public enum CPTSections {
+    static let suffixes: [Character: (String, String)] = [
+        "F": ("Quality-tracking code (usually no charge)", "Código de seguimiento de calidad (normalmente sin cargo)"),
+        "T": ("Code for a new or emerging technology", "Código de tecnología nueva o experimental"),
+        "U": ("Proprietary lab test", "Análisis de laboratorio propietario"),
+        "A": ("Vaccine given", "Aplicación de vacuna"),
+        "M": ("Multi-test analysis with an algorithm", "Análisis con algoritmo de varias pruebas")
+    ]
     static let table: [(ClosedRange<Int>, String, String)] = [
         (100...1999, "Anesthesia during a procedure", "Anestesia durante un procedimiento"),
         (10004...69990, "Surgery or another procedure", "Cirugía u otro procedimiento"),
@@ -99,24 +82,11 @@ public enum CPTSections {
     ]
 
     public static func describe(_ code: String, lang: Lang) -> String {
-        if code.count == 5, let last = code.last, !last.isNumber {
-            switch last {
-            case "F": return lang == .es ? "Código de seguimiento de calidad (normalmente sin cargo)" : "Quality-tracking code (usually no charge)"
-            case "T": return lang == .es ? "Código de tecnología nueva o experimental" : "Code for a new or emerging technology"
-            case "U": return lang == .es ? "Análisis de laboratorio propietario" : "Proprietary lab test"
-            case "A": return lang == .es ? "Aplicación de vacuna" : "Vaccine given"
-            case "M": return lang == .es ? "Análisis con algoritmo de varias pruebas" : "Multi-test analysis with an algorithm"
-            default: break
-            }
-        }
-        guard let n = Int(code) else { return lang == .es ? "Código de procedimiento" : "Procedure code" }
-        for (range, en, es) in table where range.contains(n) { return lang == .es ? es : en }
-        return lang == .es ? "Código de procedimiento" : "Procedure code"
+        if code.count == 5, let last = code.last, let pair = suffixes[last] { return lang == .es ? pair.1 : pair.0 }
+        return lookupRange(code, in: table, lang) ?? (lang == .es ? "Código de procedimiento" : "Procedure code")
     }
 }
 
-/// UB-04 revenue codes: which department of the hospital a charge comes from. Group names are our own plain words, not
-/// the NUBC's official descriptions (copyrighted by the American Hospital Association).
 public enum RevenueCodes {
     static let groups: [(ClosedRange<Int>, String, String)] = [
         (100...219, "Hospital room and board (a bed for the night)", "Habitación y comida en el hospital"),
@@ -167,9 +137,5 @@ public enum RevenueCodes {
         (990...999, "Patient convenience items (often not covered)", "Artículos de conveniencia (a menudo no cubiertos)")
     ]
 
-    public static func describe(_ code: String, lang: Lang = .en) -> String? {
-        guard let n = Int(code) else { return nil }
-        for (range, en, es) in groups where range.contains(n) { return lang == .es ? es : en }
-        return nil
-    }
+    public static func describe(_ code: String, lang: Lang = .en) -> String? { lookupRange(code, in: groups, lang) }
 }

@@ -2,8 +2,6 @@ import BillCore
 import Foundation
 import SwiftUI
 
-/// How the app gets prices to compare with. Off by default for the live site: like any web request it shows Medical Cost
-/// Map's server your IP address, and the files requested show which billing codes and which 3-digit ZIP prefix (never the bill).
 enum PriceMode: String, CaseIterable, Identifiable {
     case snapshot, online, off
     var id: String { rawValue }
@@ -28,67 +26,56 @@ final class AppModel: ObservableObject {
 
     var lang: Lang { Lang(rawValue: langCode) ?? .en }
     var priceMode: PriceMode { PriceMode(rawValue: priceModeRaw) ?? .snapshot }
+    func t(_ en: String, _ es: String) -> String { UI.t(en, es, lang) }
+    func usd(_ d: Decimal) -> String { Money.format(d, locale: lang.locale) }
 
     lazy var snapshot: FixturePriceSource? = try? FixturePriceSource()
-    lazy var live: MedicalCostMapClient = {
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("medical-cost-map")
-        return MedicalCostMapClient(cacheDir: caches)
-    }()
+    lazy var live = MedicalCostMapClient(cacheDir: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("medical-cost-map"))
 
-    var priceSource: PriceSource? {
-        switch priceMode {
-        case .off: return nil
-        case .snapshot: return snapshot
-        case .online: return live
+    var priceSource: PriceSource? { switch priceMode { case .off: nil; case .snapshot: snapshot; case .online: live } }
+    var options: CheckOptions { CheckOptions(lang: lang, goodFaithEstimate: Money.parseUserInput(gfeText), selfPay: selfPay) }
+
+    @discardableResult
+    func open(url: URL, name: String? = nil) async -> UUID? {
+        await readAndAdd(name: name ?? url.lastPathComponent, error: t("Couldn't read that file.", "No se pudo leer el archivo.")) {
+            try TextReader.rows(fileAt: url)
         }
     }
 
-    var options: CheckOptions {
-        CheckOptions(lang: lang, goodFaithEstimate: Money.parse(gfeText.contains(".") ? gfeText : gfeText + ".00"), selfPay: selfPay)
+    @discardableResult
+    func open(imageData: Data, name: String) async -> UUID? {
+        await readAndAdd(name: name, error: t("Couldn't read that photo.", "No se pudo leer la foto.")) {
+            try TextReader.rows(imageData: imageData)
+        }
     }
 
-    /// Reads a file on the device (PDF or image), then analyzes it. Nothing leaves the phone except, in online price
-    /// mode, the code lookups described above.
-    func open(url: URL, name: String? = nil) async {
-        busy = true
-        defer { busy = false }
+    @discardableResult
+    func open(cgImages: [CGImage], name: String) async -> UUID? {
+        await readAndAdd(name: name, error: t("Couldn't read that image.", "No se pudo leer la imagen.")) {
+            try cgImages.flatMap { TextReader.rows(from: try TextReader.recognize(cgImage: $0)) }
+        }
+    }
+
+    private func readAndAdd(name: String, error errorMessage: String, read: @escaping @Sendable () throws -> [String]) async -> UUID? {
+        busy = true; defer { busy = false }
         do {
-            let rows = try await Task.detached(priority: .userInitiated) { try TextReader.rows(fileAt: url) }.value
-            await add(rows: rows, name: name ?? url.lastPathComponent)
+            let rows = try await Task.detached(priority: .userInitiated, operation: read).value
+            let doc = ScannedDocument(name: name, rows: rows, analysis: await BillAnalyzer.analyze(rows: rows, options: options, prices: priceSource))
+            documents.insert(doc, at: 0)
+            return doc.id
         } catch {
-            self.error = lang == .es ? "No se pudo leer el archivo." : "Couldn't read that file."
+            self.error = errorMessage
+            return nil
         }
     }
 
-    func open(cgImages: [CGImage], name: String) async {
-        busy = true
-        defer { busy = false }
-        do {
-            let rows = try await Task.detached(priority: .userInitiated) { () -> [String] in
-                var all: [String] = []
-                for img in cgImages { all += TextReader.rows(from: try TextReader.recognize(cgImage: img)) }
-                return all
-            }.value
-            await add(rows: rows, name: name)
-        } catch {
-            self.error = lang == .es ? "No se pudo leer la imagen." : "Couldn't read that image."
-        }
-    }
-
-    func add(rows: [String], name: String) async {
-        let analysis = await BillAnalyzer.analyze(rows: rows, options: options, prices: priceSource)
-        documents.insert(ScannedDocument(name: name, rows: rows, analysis: analysis), at: 0)
-    }
-
-    /// Re-run after the user picks a different hospital or changes settings.
     func reanalyze(_ id: UUID, hospitalCCN: String? = nil) async {
         guard let i = documents.firstIndex(where: { $0.id == id }) else { return }
         let doc = documents[i]
-        let ccn = hospitalCCN ?? doc.analysis.hospital?.ccn
-        documents[i].analysis = await BillAnalyzer.analyze(rows: doc.rows, options: options, prices: priceSource, hospitalCCN: ccn)
+        let analysis = await BillAnalyzer.analyze(rows: doc.rows, options: options, prices: priceSource, hospitalCCN: hospitalCCN ?? doc.analysis.hospital?.ccn)
+        if let idx = documents.firstIndex(where: { $0.id == id }) { documents[idx].analysis = analysis }
     }
 
-    /// Extra findings when a bill and an EOB for the same care are both open.
     func crossFindings(for doc: ScannedDocument) -> [Finding] {
         guard doc.analysis.bill.kind != .eob else { return [] }
         return documents.filter { $0.analysis.bill.kind == .eob }.flatMap { BillChecks.crossCheck(bill: doc.analysis.bill, eob: $0.analysis.bill, lang: lang) }
@@ -100,7 +87,6 @@ final class AppModel: ObservableObject {
     }
 }
 
-/// UI words. The checks' and letters' wording is in BillCore (L10n); these are the screens'.
 enum UI {
     static func t(_ en: String, _ es: String, _ lang: Lang) -> String { lang == .es ? es : en }
 }
